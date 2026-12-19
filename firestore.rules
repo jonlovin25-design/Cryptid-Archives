@@ -1,0 +1,370 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net — deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'vincisreptiles@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalStringList(data, key, maxLen) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxLen &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    function isValidPhotoUrl(val) {
+      return val is string && (
+        val.size() <= 500 ||
+        (val.size() <= 120000 && val.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+      );
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'membershipTier', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'membershipTier',
+          'savedCryptidIds', 'savedArchiveIds', 'followedCryptidIds', 'recentCryptidIds',
+          'highContrast', 'textScale', 'showTextures', 'reducedMotion',
+          'notifDaily', 'notifDocuments', 'notifSightings', 'notifUpdates', 'notifSubmissions',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        (!('email' in data) || isValidBoundedString(data.email, 0, 254)) &&
+        isValidBoundedString(data.displayName, 1, 100) &&
+        (!('photoURL' in data) || isValidPhotoUrl(data.photoURL)) &&
+        (data.membershipTier == 'free' || data.membershipTier == 'archivist_preview') &&
+        isValidOptionalStringList(data, 'savedCryptidIds', 200) &&
+        isValidOptionalStringList(data, 'savedArchiveIds', 200) &&
+        isValidOptionalStringList(data, 'followedCryptidIds', 100) &&
+        isValidOptionalStringList(data, 'recentCryptidIds', 25) &&
+        (!('highContrast' in data) || data.highContrast is bool) &&
+        (!('textScale' in data) || data.textScale in ['normal', 'large', 'xl']) &&
+        (!('showTextures' in data) || data.showTextures is bool) &&
+        (!('reducedMotion' in data) || data.reducedMotion is bool) &&
+        (!('notifDaily' in data) || data.notifDaily is bool) &&
+        (!('notifDocuments' in data) || data.notifDocuments is bool) &&
+        (!('notifSightings' in data) || data.notifSightings is bool) &&
+        (!('notifUpdates' in data) || data.notifUpdates is bool) &&
+        (!('notifSubmissions' in data) || data.notifSubmissions is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCollection(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'itemIds', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'description', 'itemIds', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isValidBoundedString(data.title, 1, 120) &&
+        (!('description' in data) || isValidBoundedString(data.description, 0, 600)) &&
+        data.itemIds is list && data.itemIds.size() <= 100 &&
+        (data.itemIds.size() == 0 || data.itemIds[0] is string) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data) {
+      return data.keys().hasAll(['ownerId', 'targetType', 'targetId', 'content', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'targetType', 'targetId', 'content', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.targetType in ['cryptid', 'archive', 'sighting'] &&
+        isValidId(data.targetId) &&
+        isValidBoundedString(data.content, 1, 4000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'ownerId', 'cryptidName', 'encounterDate', 'country', 'approximateLocation',
+          'creatureDescription', 'encounterSummary', 'anonymous', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'cryptidName', 'cryptidId', 'encounterDate', 'approximateTime',
+          'country', 'regionState', 'approximateLocation', 'lat', 'lng', 'weather',
+          'creatureDescription', 'encounterSummary', 'estimatedDistance', 'duration',
+          'witnessCount', 'publicDisplayName', 'anonymous', 'evidenceNotes',
+          'status', 'moderatorNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidBoundedString(data.cryptidName, 1, 120) &&
+        (!('cryptidId' in data) || isValidBoundedString(data.cryptidId, 0, 128)) &&
+        isValidBoundedString(data.encounterDate, 4, 32) &&
+        (!('approximateTime' in data) || isValidBoundedString(data.approximateTime, 0, 40)) &&
+        isValidBoundedString(data.country, 2, 80) &&
+        (!('regionState' in data) || isValidBoundedString(data.regionState, 0, 80)) &&
+        isValidBoundedString(data.approximateLocation, 2, 160) &&
+        (!('lat' in data) || (data.lat is number && data.lat >= -90 && data.lat <= 90)) &&
+        (!('lng' in data) || (data.lng is number && data.lng >= -180 && data.lng <= 180)) &&
+        (!('weather' in data) || isValidBoundedString(data.weather, 0, 120)) &&
+        isValidBoundedString(data.creatureDescription, 10, 3000) &&
+        isValidBoundedString(data.encounterSummary, 10, 4000) &&
+        (!('estimatedDistance' in data) || isValidBoundedString(data.estimatedDistance, 0, 60)) &&
+        (!('duration' in data) || isValidBoundedString(data.duration, 0, 60)) &&
+        (!('witnessCount' in data) || (data.witnessCount is number && data.witnessCount >= 1 && data.witnessCount <= 500)) &&
+        (!('publicDisplayName' in data) || isValidBoundedString(data.publicDisplayName, 0, 80)) &&
+        data.anonymous is bool &&
+        (!('evidenceNotes' in data) || isValidBoundedString(data.evidenceNotes, 0, 1000)) &&
+        data.status in ['pending_review', 'under_review', 'approved', 'rejected'] &&
+        (!('moderatorNote' in data) || isValidBoundedString(data.moderatorNote, 0, 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCorrection(data) {
+      return data.keys().hasAll(['ownerId', 'targetType', 'targetId', 'issueType', 'details', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'targetType', 'targetId', 'issueType', 'details', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.targetType in ['cryptid', 'archive', 'sighting', 'source'] &&
+        isValidBoundedString(data.targetId, 1, 128) &&
+        data.issueType in ['factual_correction', 'broken_link', 'licensing', 'removal', 'other'] &&
+        isValidBoundedString(data.details, 5, 2000) &&
+        data.status in ['open', 'reviewed', 'resolved', 'dismissed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'action', 'targetPath', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'actorEmail', 'action', 'targetPath', 'summary', 'createdAt']) &&
+        isValidId(data.actorUid) &&
+        (!('actorEmail' in data) || isValidBoundedString(data.actorEmail, 0, 254)) &&
+        isValidBoundedString(data.action, 2, 120) &&
+        isValidBoundedString(data.targetPath, 1, 200) &&
+        isValidBoundedString(data.summary, 2, 600) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminConfig(data) {
+      return data.keys().hasAll(['featuredCryptidId', 'dailyAiLimit', 'archivistAccessEnabled', 'updatedAt', 'updatedBy']) &&
+        data.keys().hasOnly(['featuredCryptidId', 'dailyAiLimit', 'archivistAccessEnabled', 'broadcastMessage', 'updatedAt', 'updatedBy']) &&
+        isValidBoundedString(data.featuredCryptidId, 1, 128) &&
+        data.dailyAiLimit is number && data.dailyAiLimit >= 1 && data.dailyAiLimit <= 500 &&
+        data.archivistAccessEnabled is bool &&
+        (!('broadcastMessage' in data) || isValidBoundedString(data.broadcastMessage, 0, 300)) &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedBy);
+    }
+
+    function isValidManagedCryptid(data) {
+      return data.keys().hasAll(['id', 'name', 'region', 'category', 'status', 'summary', 'updatedAt', 'updatedBy']) &&
+        data.keys().hasOnly(['id', 'name', 'region', 'category', 'status', 'summary', 'updatedAt', 'updatedBy']) &&
+        isValidId(data.id) &&
+        isValidBoundedString(data.name, 2, 120) &&
+        isValidBoundedString(data.region, 2, 80) &&
+        isValidBoundedString(data.category, 2, 80) &&
+        isValidBoundedString(data.status, 2, 80) &&
+        isValidBoundedString(data.summary, 5, 2000) &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedBy);
+    }
+
+    // Health check sentinel doc
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Admins lookup — read only for self or admin; managed out-of-band
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Users — PII strictly isolated to owner or verified admin
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().membershipTier == 'free' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isSignedIn() && isValidUserProfile(incoming(), userId) && (
+        (isAdmin() && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time) ||
+        (isVerified() && isOwner(userId) &&
+          incoming().uid == existing().uid &&
+          incoming().membershipTier == existing().membershipTier &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'savedCryptidIds', 'savedArchiveIds',
+            'followedCryptidIds', 'recentCryptidIds',
+            'highContrast', 'textScale', 'showTextures', 'reducedMotion',
+            'notifDaily', 'notifDocuments', 'notifSightings', 'notifUpdates', 'notifSubmissions',
+            'updatedAt'
+          ]))
+      );
+      allow delete: if isValidId(userId) && ((isVerified() && isOwner(userId)) || isAdmin());
+    }
+
+    // Personal research collections
+    match /collections/{collectionId} {
+      allow get: if isValidId(collectionId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(collectionId) && isVerified() &&
+        isValidCollection(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(collectionId) && isSignedIn() && isValidCollection(incoming()) && (
+        (isAdmin() && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time) ||
+        (isVerified() && isOwner(existing().ownerId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'itemIds', 'updatedAt']))
+      );
+      allow delete: if isValidId(collectionId) && ((isVerified() && isOwner(existing().ownerId)) || isAdmin());
+    }
+
+    // Personal research notes
+    match /notes/{noteId} {
+      allow get: if isValidId(noteId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(noteId) && isVerified() &&
+        isValidNote(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(noteId) && isSignedIn() && isValidNote(incoming()) && (
+        (isAdmin() && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time) ||
+        (isVerified() && isOwner(existing().ownerId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().targetType == existing().targetType &&
+          incoming().targetId == existing().targetId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt']))
+      );
+      allow delete: if isValidId(noteId) && ((isVerified() && isOwner(existing().ownerId)) || isAdmin());
+    }
+
+    // Community sighting submissions with moderation gate
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (
+        existing().status == 'approved' ||
+        isOwner(existing().ownerId) ||
+        isAdmin()
+      );
+      allow list: if (resource.data.status == 'approved') ||
+        (isSignedIn() && resource.data.ownerId == request.auth.uid) ||
+        isAdmin();
+      allow create: if isValidId(submissionId) && isVerified() &&
+        isValidSubmission(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'pending_review' &&
+        !('moderatorNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(submissionId) && isSignedIn() && isValidSubmission(incoming()) && (
+        (isAdmin() &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'moderatorNote', 'updatedAt'])) ||
+        (isVerified() && isOwner(existing().ownerId) &&
+          existing().status == 'pending_review' &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().status == existing().status &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'creatureDescription', 'encounterSummary', 'evidenceNotes', 'weather', 'updatedAt'
+          ]))
+      );
+      allow delete: if isValidId(submissionId) && ((isVerified() && isOwner(existing().ownerId)) || isAdmin());
+    }
+
+    // Correction, removal, and broken-link reports
+    match /correction_requests/{requestId} {
+      allow get: if isValidId(requestId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(requestId) && isVerified() &&
+        isValidCorrection(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) && isAdmin() &&
+        isValidCorrection(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Immutable admin audit log
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() &&
+        isValidAuditLog(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Global admin configuration
+    match /admin_config/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if isAdmin();
+      allow create, update: if isValidId(configId) && isAdmin() &&
+        isValidAdminConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Admin-managed cryptid profiles
+    match /managed_cryptids/{cryptidId} {
+      allow get: if isValidId(cryptidId);
+      allow list: if true;
+      allow create, update: if isValidId(cryptidId) && isAdmin() &&
+        isValidManagedCryptid(incoming()) &&
+        incoming().id == cryptidId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(cryptidId) && isAdmin();
+    }
+  }
+}

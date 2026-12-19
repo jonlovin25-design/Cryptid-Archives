@@ -1,0 +1,6 @@
+{
+  "name": "Cryptid Archives: The Unexplained Files",
+  "description": "Every legend leaves a trail. A classified cryptozoology research encyclopedia, historical newspaper archive, interactive global sightings map, and investigation platform.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

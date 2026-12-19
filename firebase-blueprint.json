@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated researcher profile and settings. Strictly owner or admin readable.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "membershipTier": { "type": "string", "enum": ["free", "archivist_preview"] },
+        "savedCryptidIds": { "type": "array", "maxLength": 200 },
+        "savedArchiveIds": { "type": "array", "maxLength": 200 },
+        "followedCryptidIds": { "type": "array", "maxLength": 100 },
+        "recentCryptidIds": { "type": "array", "maxLength": 25 },
+        "highContrast": { "type": "boolean" },
+        "textScale": { "type": "string", "enum": ["normal", "large", "xl"] },
+        "showTextures": { "type": "boolean" },
+        "reducedMotion": { "type": "boolean" },
+        "notifDaily": { "type": "boolean" },
+        "notifDocuments": { "type": "boolean" },
+        "notifSightings": { "type": "boolean" },
+        "notifUpdates": { "type": "boolean" },
+        "notifSubmissions": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "membershipTier", "createdAt", "updatedAt"]
+    },
+    "ResearchCollection": {
+      "title": "ResearchCollection",
+      "description": "Personal investigation dossier folder created by a researcher.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "itemIds": { "type": "array", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "itemIds", "createdAt", "updatedAt"]
+    },
+    "ResearchNote": {
+      "title": "ResearchNote",
+      "description": "Personal research note attached to a cryptid dossier or archive document.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["cryptid", "archive", "sighting"] },
+        "targetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "content": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "targetType", "targetId", "content", "createdAt", "updatedAt"]
+    },
+    "SightingSubmission": {
+      "title": "SightingSubmission",
+      "description": "Community-submitted cryptid encounter pending moderator review.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cryptidName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cryptidId": { "type": "string", "maxLength": 128 },
+        "encounterDate": { "type": "string", "maxLength": 32 },
+        "approximateTime": { "type": "string", "maxLength": 40 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "regionState": { "type": "string", "maxLength": 80 },
+        "approximateLocation": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "weather": { "type": "string", "maxLength": 120 },
+        "creatureDescription": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "encounterSummary": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "estimatedDistance": { "type": "string", "maxLength": 60 },
+        "duration": { "type": "string", "maxLength": 60 },
+        "witnessCount": { "type": "number" },
+        "publicDisplayName": { "type": "string", "maxLength": 80 },
+        "anonymous": { "type": "boolean" },
+        "evidenceNotes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending_review", "under_review", "approved", "rejected"] },
+        "moderatorNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "cryptidName", "encounterDate", "country", "approximateLocation", "creatureDescription", "encounterSummary", "anonymous", "status", "createdAt", "updatedAt"]
+    },
+    "CorrectionRequest": {
+      "title": "CorrectionRequest",
+      "description": "User-submitted correction, removal request, or broken-link flag.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["cryptid", "archive", "sighting", "source"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "issueType": { "type": "string", "enum": ["factual_correction", "broken_link", "licensing", "removal", "other"] },
+        "details": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "targetType", "targetId", "issueType", "details", "status", "createdAt", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable log of administrative moderation and catalog actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetPath": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "targetPath", "summary", "createdAt"]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Global archive configuration controlled solely by administrators.",
+      "type": "object",
+      "properties": {
+        "featuredCryptidId": { "type": "string", "maxLength": 128 },
+        "dailyAiLimit": { "type": "number" },
+        "archivistAccessEnabled": { "type": "boolean" },
+        "broadcastMessage": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["featuredCryptidId", "dailyAiLimit", "archivistAccessEnabled", "updatedAt", "updatedBy"]
+    },
+    "ManagedCryptid": {
+      "title": "ManagedCryptid",
+      "description": "Admin-authored or overridden cryptid dossier record synced with the archive catalog.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "region": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "name", "region", "category", "status", "summary", "updatedAt", "updatedBy"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private researcher profiles storing PII (email) and personal settings."
+    },
+    "/admins/{adminId}": {
+      "schema": "string",
+      "description": "Admin role lookup collection."
+    },
+    "/collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/ResearchCollection" },
+      "description": "Personal research folders scoped strictly to ownerId."
+    },
+    "/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/ResearchNote" },
+      "description": "Private research notes scoped strictly to ownerId."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/SightingSubmission" },
+      "description": "Community-submitted encounters entering moderation before public listing."
+    },
+    "/correction_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/CorrectionRequest" },
+      "description": "Broken-link, factual correction, and removal requests."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Immutable administrative audit logs."
+    },
+    "/admin_config/{configId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Publicly readable archive config writable solely by administrators."
+    },
+    "/managed_cryptids/{cryptidId}": {
+      "schema": { "$ref": "#/entities/ManagedCryptid" },
+      "description": "Admin-managed cryptid entries readable publicly and writable solely by admins."
+    }
+  }
+}

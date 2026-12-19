@@ -1,0 +1,163 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-obsidian: #080B0A;
+  --color-forest: #101C16;
+  --color-charcoal: #1B211F;
+  --color-paranormal: #63C77B;
+  --color-parchment: #C6B89C;
+  --color-blood: #963C3C;
+  --color-archive: #E1E4DF;
+
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --surface-canvas: #080B0A;
+  --surface-panel: #101C16;
+  --surface-raised: #1B211F;
+  --border-hairline: rgba(198, 184, 156, 0.14);
+  --text-primary: #E1E4DF;
+  --text-muted: #9BA39D;
+  --text-accent: #63C77B;
+  --text-parchment: #C6B89C;
+  --accent-danger: #963C3C;
+}
+
+html.high-contrast {
+  --surface-canvas: #040504;
+  --surface-panel: #0B120E;
+  --surface-raised: #141A17;
+  --border-hairline: rgba(225, 228, 223, 0.34);
+  --text-primary: #F6F8F5;
+  --text-muted: #C4CCC6;
+}
+
+html.text-large {
+  font-size: 17px;
+}
+
+html.text-xl {
+  font-size: 18.5px;
+}
+
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+body {
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-archive {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle film grain overlay (toggleable via body.no-textures) */
+.archive-grain {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  opacity: 0.032;
+  background-image: radial-gradient(rgba(225, 228, 223, 0.55) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+}
+
+body.no-textures .archive-grain {
+  display: none;
+}
+
+/* Safe area padding helper for mobile bottom nav */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.35rem);
+}
+
+/* Radar sweep keyframe for splash screen */
+@keyframes radarSweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-radar {
+  animation: radarSweep 3.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-radar {
+    animation: none;
+  }
+}
+
+/* Thin scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #080B0A;
+}
+::-webkit-scrollbar-thumb {
+  background: #27322C;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a4a41;
+}
+
+/* Leaflet map theme overrides */
+.leaflet-container {
+  background: #080B0A !important;
+  font-family: var(--font-sans) !important;
+}
+.leaflet-control-zoom a {
+  background-color: #101C16 !important;
+  color: #E1E4DF !important;
+  border-color: rgba(198, 184, 156, 0.2) !important;
+}
+.leaflet-control-zoom a:hover {
+  background-color: #1B211F !important;
+  color: #63C77B !important;
+}
+.leaflet-control-attribution {
+  background: rgba(8, 11, 10, 0.78) !important;
+  color: #9BA39D !important;
+  font-size: 10px !important;
+}
+.leaflet-control-attribution a {
+  color: #C6B89C !important;
+}
+.leaflet-popup-content-wrapper {
+  background: #101C16 !important;
+  color: #E1E4DF !important;
+  border: 1px solid rgba(198, 184, 156, 0.22) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65) !important;
+}
+.leaflet-popup-tip {
+  background: #101C16 !important;
+}
+.leaflet-popup-close-button {
+  color: #9BA39D !important;
+}
