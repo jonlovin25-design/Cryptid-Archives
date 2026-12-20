@@ -38,12 +38,10 @@ import {
 } from '../types';
 import { updateProfile } from 'firebase/auth';
 import { HISTORICAL_SIGHTINGS } from '../data/sightings';
-import { NarratorVoice } from '../lib/ttsPlayer';
 
 const LOCAL_PREFS_KEY = 'cryptid_archives_prefs_v1';
 const LOCAL_SAVED_KEY = 'cryptid_archives_saved_v1';
 const LOCAL_RECENT_KEY = 'cryptid_archives_recent_v1';
-const LOCAL_VOICE_KEY = 'cryptid_archives_voice_v1';
 const LOCAL_IDENTITY_KEY = 'cryptid_archives_identity_v1';
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -77,8 +75,6 @@ interface ArchiveContextValue {
   authError: string | null;
   displayName: string;
   avatarUrl: string;
-  narratorVoice: NarratorVoice;
-  setNarratorVoice: (voice: NarratorVoice) => void;
   updateProfileIdentity: (patch: { displayName?: string; photoURL?: string }) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
@@ -137,17 +133,6 @@ export const ArchiveProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [localRecent, setLocalRecent] = useState<string[]>(() =>
     readLocalJson<string[]>(LOCAL_RECENT_KEY, ['bigfoot-sasquatch', 'mothman', 'loch-ness-monster']),
   );
-  const [narratorVoice, setNarratorVoiceState] = useState<NarratorVoice>(() => {
-    try {
-      const saved = localStorage.getItem(LOCAL_VOICE_KEY);
-      if (saved === 'Charon' || saved === 'Kore' || saved === 'Fenrir' || saved === 'Zephyr' || saved === 'Puck') {
-        return saved;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return 'Charon';
-  });
   const [localIdentity, setLocalIdentity] = useState<{ displayName: string; photoURL: string }>(() =>
     readLocalJson(LOCAL_IDENTITY_KEY, { displayName: '', photoURL: '' }),
   );
@@ -441,15 +426,6 @@ export const ArchiveProvider: React.FC<{ children: React.ReactNode }> = ({ child
     },
     [user, profile, localSettings],
   );
-
-  const setNarratorVoice = useCallback((voice: NarratorVoice) => {
-    setNarratorVoiceState(voice);
-    try {
-      localStorage.setItem(LOCAL_VOICE_KEY, voice);
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
 
   const updateProfileIdentity = useCallback(
     async (patch: { displayName?: string; photoURL?: string }) => {
@@ -833,8 +809,6 @@ export const ArchiveProvider: React.FC<{ children: React.ReactNode }> = ({ child
       authError,
       displayName,
       avatarUrl,
-      narratorVoice,
-      setNarratorVoice,
       updateProfileIdentity,
       signInWithGoogle,
       signOutUser,
@@ -874,8 +848,6 @@ export const ArchiveProvider: React.FC<{ children: React.ReactNode }> = ({ child
       authError,
       displayName,
       avatarUrl,
-      narratorVoice,
-      setNarratorVoice,
       updateProfileIdentity,
       signInWithGoogle,
       signOutUser,

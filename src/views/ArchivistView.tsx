@@ -3,8 +3,6 @@ import { ArrowLeft, Send, Sparkles } from 'lucide-react';
 import { CRYPTIDS } from '../data/cryptids';
 import { ARCHIVE_ITEMS } from '../data/archives';
 import { useArchive } from '../context/ArchiveContext';
-import { SpeakButton } from '../components/SpeakButton';
-import { NARRATOR_VOICES, NarratorVoice } from '../lib/ttsPlayer';
 
 interface ArchivistViewProps {
   seedQuery?: string;
@@ -28,7 +26,7 @@ const SUGGESTIONS = [
 ];
 
 export const ArchivistView: React.FC<ArchivistViewProps> = ({ seedQuery, onBack }) => {
-  const { user, allSightings, adminConfig, narratorVoice, setNarratorVoice } = useArchive();
+  const { user, allSightings, adminConfig } = useArchive();
   const [input, setInput] = useState(seedQuery || '');
   const [loading, setLoading] = useState(false);
   const [quotaInfo, setQuotaInfo] = useState<{ remaining: number; limit: number } | null>(null);
@@ -138,26 +136,10 @@ export const ArchivistView: React.FC<ArchivistViewProps> = ({ seedQuery, onBack 
             Sourced cryptozoology research assistant prioritizing documented history, eyewitness records, and scientific analysis.
           </p>
         </div>
-        <div className="flex flex-col items-end gap-2 shrink-0">
-          <div className="font-mono-archive text-[11px] text-[#C6B89C]">
-            {quotaInfo
-              ? `${quotaInfo.remaining}/${quotaInfo.limit} left today`
-              : `Limit: ${adminConfig.dailyAiLimit}/day`}
-          </div>
-          <label className="flex items-center gap-2 text-[11px] text-[#9BA39D]">
-            <span className="font-mono-archive text-[10px] tracking-[0.12em]">VOICE</span>
-            <select
-              value={narratorVoice}
-              onChange={(e) => setNarratorVoice(e.target.value as NarratorVoice)}
-              className="rounded border border-[#C6B89C]/20 bg-[#101C16] px-2 py-1 text-[11px] text-[#E1E4DF] focus:border-[#63C77B] focus:outline-none"
-            >
-              {NARRATOR_VOICES.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="font-mono-archive text-[11px] text-[#C6B89C] shrink-0">
+          {quotaInfo
+            ? `${quotaInfo.remaining}/${quotaInfo.limit} left today`
+            : `Limit: ${adminConfig.dailyAiLimit}/day`}
         </div>
       </div>
 
@@ -198,18 +180,8 @@ export const ArchivistView: React.FC<ArchivistViewProps> = ({ seedQuery, onBack 
                   : 'border-[#C6B89C]/18 bg-[#0D1411] text-[#E1E4DF]/92'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 mb-2.5">
-                <div className="font-mono-archive text-[10px] tracking-[0.16em] text-[#C6B89C]">
-                  {ex.error ? 'SERVICE NOTICE' : 'THE ARCHIVIST'}
-                </div>
-                {!ex.error && (
-                  <SpeakButton
-                    idKey={`archivist-${ex.id}`}
-                    text={ex.answer}
-                    label="Speak"
-                    compact
-                  />
-                )}
+              <div className="font-mono-archive text-[10px] tracking-[0.16em] text-[#C6B89C] mb-2.5">
+                {ex.error ? 'SERVICE NOTICE' : 'THE ARCHIVIST'}
               </div>
               {ex.answer}
             </div>

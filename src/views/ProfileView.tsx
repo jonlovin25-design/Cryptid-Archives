@@ -15,7 +15,6 @@ import { getCryptidById } from '../data/cryptids';
 import { ARCHIVE_ITEMS } from '../data/archives';
 import { SecondaryView } from '../types';
 import { processAvatarImage } from '../lib/imageUpload';
-import { NARRATOR_VOICES, NarratorVoice } from '../lib/ttsPlayer';
 
 interface ProfileViewProps {
   onOpenSecondary: (view: SecondaryView) => void;
@@ -35,8 +34,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onOpenSecondary }) => 
     authError,
     displayName,
     avatarUrl,
-    narratorVoice,
-    setNarratorVoice,
     updateProfileIdentity,
     signInWithGoogle,
     signOutUser,
@@ -488,25 +485,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onOpenSecondary }) => 
               <option value="normal">Standard</option>
               <option value="large">Large</option>
               <option value="xl">Extra Large</option>
-            </select>
-          </div>
-          <div className="flex items-center justify-between rounded border border-[#C6B89C]/12 bg-[#101C16] p-4 md:col-span-2">
-            <div>
-              <div>AI Narrator voice</div>
-              <div className="text-[11px] text-[#9BA39D]">
-                Used when clicking Speak on case files and Archivist answers
-              </div>
-            </div>
-            <select
-              value={narratorVoice}
-              onChange={(e) => setNarratorVoice(e.target.value as NarratorVoice)}
-              className="rounded border border-[#C6B89C]/20 bg-[#080B0A] px-2.5 py-1.5 text-xs text-[#E1E4DF]"
-            >
-              {NARRATOR_VOICES.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.label} — {v.description}
-                </option>
-              ))}
             </select>
           </div>
         </div>

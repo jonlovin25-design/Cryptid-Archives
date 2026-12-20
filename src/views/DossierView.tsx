@@ -16,7 +16,6 @@ import { useArchive } from '../context/ArchiveContext';
 import { ArchiveItem, DossierTab, SecondaryView } from '../types';
 import { CryptidPlate } from '../components/CryptidPlate';
 import { StatusText } from '../components/StatusText';
-import { SpeakButton } from '../components/SpeakButton';
 
 interface DossierViewProps {
   cryptidId: string;
@@ -292,12 +291,6 @@ export const DossierView: React.FC<DossierViewProps> = ({
               <Send className="h-3.5 w-3.5 text-[#C6B89C]" />
               Report Sighting
             </button>
-            <SpeakButton
-              idKey={`${cryptid.id}-summary`}
-              text={`${cryptid.name}. ${cryptid.summary}`}
-              label="Read Summary"
-              className="ml-auto"
-            />
           </div>
         </div>
       </section>
@@ -354,27 +347,13 @@ export const DossierView: React.FC<DossierViewProps> = ({
               </dl>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-display text-2xl text-[#E1E4DF]">Physical Description</h2>
-                  <SpeakButton
-                    idKey={`${cryptid.id}-physical`}
-                    text={`Physical description of ${cryptid.name}. Reported size: ${cryptid.reportedSize}. ${cryptid.physicalDescription}`}
-                    compact
-                  />
-                </div>
+                <h2 className="font-display text-2xl text-[#E1E4DF]">Physical Description</h2>
                 <p className="text-sm text-[#E1E4DF]/85 leading-relaxed max-w-prose">
                   {cryptid.physicalDescription}
                 </p>
               </div>
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-display text-2xl text-[#E1E4DF]">Reported Behavior &amp; Claims</h2>
-                  <SpeakButton
-                    idKey={`${cryptid.id}-behavior`}
-                    text={`Reported behavior and claims for ${cryptid.name}. ${cryptid.reportedBehavior}. Alleged abilities: ${cryptid.allegedAbilities}`}
-                    compact
-                  />
-                </div>
+                <h2 className="font-display text-2xl text-[#E1E4DF]">Reported Behavior &amp; Claims</h2>
                 <p className="text-sm text-[#E1E4DF]/85 leading-relaxed max-w-prose">
                   {cryptid.reportedBehavior}
                 </p>
@@ -383,14 +362,7 @@ export const DossierView: React.FC<DossierViewProps> = ({
                 </p>
               </div>
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-display text-2xl text-[#E1E4DF]">Cultural Significance</h2>
-                  <SpeakButton
-                    idKey={`${cryptid.id}-cultural`}
-                    text={`Cultural significance of ${cryptid.name}. ${cryptid.culturalSignificance}`}
-                    compact
-                  />
-                </div>
+                <h2 className="font-display text-2xl text-[#E1E4DF]">Cultural Significance</h2>
                 <p className="text-sm text-[#C6B89C]/90 leading-relaxed max-w-prose">
                   {cryptid.culturalSignificance}
                 </p>
@@ -499,14 +471,7 @@ export const DossierView: React.FC<DossierViewProps> = ({
         {activeTab === 'EVIDENCE' && (
           <div className="space-y-8">
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-2xl text-[#E1E4DF]">Reported Physical &amp; Documentary Evidence</h2>
-                <SpeakButton
-                  idKey={`${cryptid.id}-evidence`}
-                  text={`Reported physical and documentary evidence for ${cryptid.name}. ${cryptid.physicalEvidenceReported}`}
-                  compact
-                />
-              </div>
+              <h2 className="font-display text-2xl text-[#E1E4DF]">Reported Physical &amp; Documentary Evidence</h2>
               <p className="text-sm text-[#E1E4DF]/85 leading-relaxed max-w-prose">
                 {cryptid.physicalEvidenceReported}
               </p>
@@ -579,36 +544,15 @@ export const DossierView: React.FC<DossierViewProps> = ({
         {activeTab === 'HISTORY' && (
           <div className="space-y-6 max-w-prose">
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-2xl text-[#E1E4DF]">Earliest Documented Reference</h2>
-                <SpeakButton
-                  idKey={`${cryptid.id}-earliest`}
-                  text={`Earliest documented reference for ${cryptid.name}. ${cryptid.earliestReference}`}
-                  compact
-                />
-              </div>
+              <h2 className="font-display text-2xl text-[#E1E4DF]">Earliest Documented Reference</h2>
               <p className="text-sm text-[#E1E4DF]/85 leading-relaxed">{cryptid.earliestReference}</p>
             </div>
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-2xl text-[#E1E4DF]">Historical Origins &amp; Development</h2>
-                <SpeakButton
-                  idKey={`${cryptid.id}-origins`}
-                  text={`Historical origins and development of ${cryptid.name}. ${cryptid.historicalOrigins}`}
-                  compact
-                />
-              </div>
+              <h2 className="font-display text-2xl text-[#E1E4DF]">Historical Origins &amp; Development</h2>
               <p className="text-sm text-[#E1E4DF]/85 leading-relaxed">{cryptid.historicalOrigins}</p>
             </div>
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-2xl text-[#E1E4DF]">Modern Era</h2>
-                <SpeakButton
-                  idKey={`${cryptid.id}-modern`}
-                  text={`Modern era sightings of ${cryptid.name}. ${cryptid.modernSightingsSummary}`}
-                  compact
-                />
-              </div>
+              <h2 className="font-display text-2xl text-[#E1E4DF]">Modern Era</h2>
               <p className="text-sm text-[#E1E4DF]/85 leading-relaxed">{cryptid.modernSightingsSummary}</p>
             </div>
           </div>
@@ -617,47 +561,19 @@ export const DossierView: React.FC<DossierViewProps> = ({
         {activeTab === 'THEORIES' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="rounded border border-[#C6B89C]/15 bg-[#101C16] p-5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-2xl text-[#E1E4DF]">Scientific Analysis</h2>
-                <SpeakButton
-                  idKey={`${cryptid.id}-science`}
-                  text={`Scientific analysis of ${cryptid.name}. ${cryptid.scientificAnalysis}`}
-                  compact
-                />
-              </div>
+              <h2 className="font-display text-2xl text-[#E1E4DF]">Scientific Analysis</h2>
               <p className="text-sm text-[#E1E4DF]/85 leading-relaxed">{cryptid.scientificAnalysis}</p>
             </div>
             <div className="rounded border border-[#C6B89C]/15 bg-[#101C16] p-5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-2xl text-[#E1E4DF]">Alternative Explanations</h2>
-                <SpeakButton
-                  idKey={`${cryptid.id}-alt`}
-                  text={`Alternative explanations for ${cryptid.name}. ${cryptid.alternativeExplanations}`}
-                  compact
-                />
-              </div>
+              <h2 className="font-display text-2xl text-[#E1E4DF]">Alternative Explanations</h2>
               <p className="text-sm text-[#E1E4DF]/85 leading-relaxed">{cryptid.alternativeExplanations}</p>
             </div>
             <div className="rounded border border-[#963C3C]/30 bg-[#101C16] p-5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-2xl text-[#E1E4DF]">Known Hoaxes</h2>
-                <SpeakButton
-                  idKey={`${cryptid.id}-hoaxes`}
-                  text={`Known hoaxes regarding ${cryptid.name}. ${cryptid.knownHoaxes}`}
-                  compact
-                />
-              </div>
+              <h2 className="font-display text-2xl text-[#E1E4DF]">Known Hoaxes</h2>
               <p className="text-sm text-[#E1E4DF]/85 leading-relaxed">{cryptid.knownHoaxes}</p>
             </div>
             <div className="rounded border border-[#C6B89C]/15 bg-[#101C16] p-5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-2xl text-[#E1E4DF]">Contradictory Evidence</h2>
-                <SpeakButton
-                  idKey={`${cryptid.id}-contradictory`}
-                  text={`Contradictory evidence for ${cryptid.name}. ${cryptid.contradictoryEvidence}`}
-                  compact
-                />
-              </div>
+              <h2 className="font-display text-2xl text-[#E1E4DF]">Contradictory Evidence</h2>
               <p className="text-sm text-[#E1E4DF]/85 leading-relaxed">{cryptid.contradictoryEvidence}</p>
             </div>
           </div>

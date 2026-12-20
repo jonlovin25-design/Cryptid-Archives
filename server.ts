@@ -23,47 +23,6 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
-// Dedicated module-scope audioAi client for Gemini 3.8 TTS (requires v1beta)
-let cachedAudioAi: GoogleGenAI | null = null;
-function getAudioClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured in the server environment.');
-  }
-  if (!cachedAudioAi) {
-    cachedAudioAi = new GoogleGenAI({
-      apiKey,
-      apiVersion: 'v1beta',
-      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-    });
-  }
-  return cachedAudioAi;
-}
-
-const ALLOWED_TTS_VOICES = new Set(['Charon', 'Kore', 'Puck', 'Fenrir', 'Zephyr']);
-const TTS_DAILY_LIMIT = 120;
-const ttsUsageByDayAndKey = new Map<string, number>();
-
-function checkAndIncrementTtsQuota(clientKey: string): boolean {
-  const day = new Date().toISOString().slice(0, 10);
-  const bucketKey = `tts:${day}:${clientKey}`;
-  const current = ttsUsageByDayAndKey.get(bucketKey) ?? 0;
-  if (current >= TTS_DAILY_LIMIT) return false;
-  ttsUsageByDayAndKey.set(bucketKey, current + 1);
-  return true;
-}
-
-function sanitizeTextForSpeech(raw: string): string {
-  return raw
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/\[([^\]]+)\]/g, '$1')
-    .replace(/[*_#`>~]+/g, ' ')
-    .replace(/https?:\/\/\S+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 2800);
-}
-
 // Lightweight in-memory daily rate limiter for THE ARCHIVIST
 const DAILY_DEFAULT_LIMIT = 40;
 let runtimeDailyLimit = DAILY_DEFAULT_LIMIT;
@@ -201,88 +160,6 @@ async function startServer() {
       if (message.includes('GEMINI_API_KEY')) {
         res.status(503).json({
           error: 'The Archivist requires a configured Gemini API key in Settings > Secrets.',
-        });
-        return;
-      }
-      res.status(500).json({ error: message });
-    }
-  });
-
-  // Gemini TTS voice narration endpoint for Case Files and The Archivist
-  app.post('/api/tts', async (req: Request, res: Response) => {
-    try {
-      const rawText = typeof req.body?.text === 'string' ? req.body.text : '';
-      const cleanText = sanitizeTextForSpeech(rawText);
-      const requestedVoice = typeof req.body?.voice === 'string' ? req.body.voice : 'Charon';
-      const voice = ALLOWED_TTS_VOICES.has(requestedVoice) ? requestedVoice : 'Charon';
-      const userKey =
-        typeof req.body?.userId === 'string' && req.body.userId.length > 0
-          ? req.body.userId.slice(0, 80)
-          : String(req.ip || 'guest');
-
-      if (!cleanText || cleanText.length < 2) {
-        res.status(400).json({ error: 'No readable text provided for narration.' });
-        return;
-      }
-
-      if (!checkAndIncrementTtsQuota(userKey)) {
-        res.status(429).json({
-          error: 'Daily voice narration limit reached. Please try again tomorrow.',
-        });
-        return;
-      }
-
-      const audioAi = getAudioClient();
-
-      const interaction = await audioAi.interactions.create({
-        model: 'gemini-3.8-flash-lite-tts',
-        input: [
-          {
-            type: 'text',
-            text: cleanText,
-            annotations: [
-              {
-                type: 'speech_metadata',
-                style: 'Calm, measured, scholarly documentary archivist narrator with clear enunciation',
-              },
-            ],
-          },
-        ],
-        response_format: { type: 'audio' },
-        generation_config: {
-          speech_config: [
-            {
-              language: 'en-US',
-              voice,
-            },
-          ],
-        },
-        store: false,
-      });
-
-      const audio = interaction.output_audio;
-      if (!audio?.data) {
-        res.status(502).json({ error: 'Voice service returned empty audio. Please try again.' });
-        return;
-      }
-
-      res.json({
-        audioBase64: audio.data,
-        mimeType: audio.mime_type || 'audio/wav',
-        voice,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unable to generate speech narration.';
-      console.error('TTS API error:', message);
-      if (message.includes('GEMINI_API_KEY')) {
-        res.status(503).json({
-          error: 'Voice narration requires a configured Gemini API key in Settings > Secrets.',
-        });
-        return;
-      }
-      if (message.includes('429') || message.includes('RESOURCE_EXHAUSTED')) {
-        res.status(429).json({
-          error: 'Voice narration quota temporarily reached. Please wait a moment and retry.',
         });
         return;
       }
