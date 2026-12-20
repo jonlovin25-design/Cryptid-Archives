@@ -1,0 +1,93 @@
+name: Deploy Cryptid Archives to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build & Validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --legacy-peer-deps --no-audit --no-fund
+          else
+            npm install --legacy-peer-deps --no-audit --no-fund
+          fi
+
+      - name: Type-check application
+        run: npm run lint
+
+      - name: Build production bundle for GitHub Pages
+        env:
+          GITHUB_PAGES: 'true'
+          VITE_BASE_PATH: '/Cryptid-Archives/'
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || '' }}
+        run: npm run build
+
+      - name: Validate production output and secret hygiene
+        run: |
+          set -euo pipefail
+          test -f dist/index.html || { echo "::error::Missing dist/index.html"; exit 1; }
+          test -f dist/manifest.webmanifest || { echo "::error::Missing dist/manifest.webmanifest"; exit 1; }
+          test -f dist/sw.js || { echo "::error::Missing dist/sw.js"; exit 1; }
+          test -f dist/offline.html || { echo "::error::Missing dist/offline.html"; exit 1; }
+          test -f dist/404.html || { echo "::error::Missing dist/404.html"; exit 1; }
+          test -f dist/pwa-192x192.png || { echo "::error::Missing dist/pwa-192x192.png"; exit 1; }
+          test -f dist/pwa-512x512.png || { echo "::error::Missing dist/pwa-512x512.png"; exit 1; }
+          test -f dist/pwa-maskable-512x512.png || { echo "::error::Missing dist/pwa-maskable-512x512.png"; exit 1; }
+          test -f dist/apple-touch-icon.png || { echo "::error::Missing dist/apple-touch-icon.png"; exit 1; }
+          IMAGE_COUNT=$(find dist/src/assets/images -type f | wc -l)
+          echo "Bundled artwork count: ${IMAGE_COUNT}"
+          if [ "${IMAGE_COUNT}" -lt 70 ]; then
+            echo "::error::Expected at least 70 image assets in dist/src/assets/images, found ${IMAGE_COUNT}"
+            exit 1
+          fi
+          if grep -rnq 'GEMINI_API_KEY' dist/assets/ 2>/dev/null; then
+            echo "::error::Detected GEMINI_API_KEY reference in compiled client bundle!"
+            exit 1
+          fi
+          if [ -f firestore.rules ]; then
+            npx eslint firestore.rules || echo "::warning::Review firestore.rules ESLint output"
+          fi
+          echo "Production bundle validated cleanly."
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy artifact
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -15,6 +15,7 @@ import { getCryptidById } from '../data/cryptids';
 import { ARCHIVE_ITEMS } from '../data/archives';
 import { SecondaryView } from '../types';
 import { processAvatarImage } from '../lib/imageUpload';
+import { PWAInstallButton } from '../components/PWAInstallButton';
 
 interface ProfileViewProps {
   onOpenSecondary: (view: SecondaryView) => void;
@@ -511,6 +512,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onOpenSecondary }) => 
             </label>
           ))}
         </div>
+      </section>
+
+      {/* Mobile App Installation (PWA) */}
+      <section className="rounded border border-[#C6B89C]/20 bg-[#101C16] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="font-display text-2xl text-[#E1E4DF]">Install as Mobile App</h2>
+          <p className="text-xs text-[#9BA39D] leading-relaxed">
+            Add Cryptid Archives to your Android or iPhone home screen directly from your browser for full-screen launch and offline access to viewed case files.
+          </p>
+        </div>
+        <PWAInstallButton className="shrink-0 self-start sm:self-center" />
       </section>
 
       {/* Optional Future Membership Status (No fake checkout!) */}

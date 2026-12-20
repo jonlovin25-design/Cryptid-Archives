@@ -3,6 +3,7 @@ import { ArrowLeft, Send, Sparkles } from 'lucide-react';
 import { CRYPTIDS } from '../data/cryptids';
 import { ARCHIVE_ITEMS } from '../data/archives';
 import { useArchive } from '../context/ArchiveContext';
+import { apiUrl, getAuthHeaders, hasConfiguredApiBackend, safeJson } from '../lib/api';
 
 interface ArchivistViewProps {
   seedQuery?: string;
@@ -74,21 +75,46 @@ export const ArchivistView: React.FC<ArchivistViewProps> = ({ seedQuery, onBack 
     setLoading(true);
     setInput('');
     const id = String(Date.now());
+    if (!hasConfiguredApiBackend()) {
+      setExchanges((prev) => [
+        ...prev,
+        {
+          id,
+          question: clean,
+          answer:
+            'The Archivist AI service is currently paused on this static hosting deployment because no free serverless backend URL has been connected yet. All 74 cryptid dossiers, historical archives, sightings maps, and search filters remain fully available.',
+          error: true,
+        },
+      ]);
+      setLoading(false);
+      return;
+    }
+
     try {
-      const resp = await fetch('/api/archivist', {
+      const headers = await getAuthHeaders();
+      const resp = await fetch(apiUrl('/api/archivist'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           question: clean,
           context: buildContextForQuestion(clean),
           userId: user?.uid || 'guest-session',
         }),
       });
-      const data = (await resp.json()) as { answer?: string; error?: string; remaining?: number; limit?: number };
-      if (!resp.ok || !data.answer) {
+      const data = await safeJson<{ answer?: string; error?: string; remaining?: number; limit?: number }>(resp);
+      if (!resp.ok || !data?.answer) {
         setExchanges((prev) => [
           ...prev,
-          { id, question: clean, answer: data.error || 'Unable to retrieve a response right now.', error: true },
+          {
+            id,
+            question: clean,
+            answer:
+              data?.error ||
+              (resp.status === 404
+                ? 'The Archivist backend is not yet connected on this deployment. Connect the free Cloudflare Worker to enable live AI research answers.'
+                : 'Unable to retrieve a response right now. Please try again later.'),
+            error: true,
+          },
         ]);
       } else {
         setExchanges((prev) => [...prev, { id, question: clean, answer: data.answer! }]);
@@ -142,6 +168,16 @@ export const ArchivistView: React.FC<ArchivistViewProps> = ({ seedQuery, onBack 
             : `Limit: ${adminConfig.dailyAiLimit}/day`}
         </div>
       </div>
+
+      {/* Static-deployment availability notice when no serverless backend is linked */}
+      {!hasConfiguredApiBackend() && (
+        <div className="rounded border border-[#C6B89C]/25 bg-[#101C16] p-4 text-xs leading-relaxed text-[#C6B89C]">
+          <strong className="font-mono-archive text-[10px] tracking-[0.14em] uppercase block mb-1">
+            AI Assistant Availability Notice
+          </strong>
+          This public GitHub Pages deployment is running in zero-cost static mode without a connected serverless AI endpoint yet. Live AI responses stay paused so no API keys are exposed and no charges can occur. All dossiers, archives, maps, and search tools work normally.
+        </div>
+      )}
 
       {/* Prompt Suggestions */}
       {exchanges.length === 0 && (

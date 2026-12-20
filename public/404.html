@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redirecting — Cryptid Archives</title>
+    <script>
+      (function () {
+        var repoBase = '/Cryptid-Archives/';
+        var pathname = window.location.pathname || '/';
+        var base = pathname.indexOf(repoBase) === 0 ? repoBase : '/';
+        var rest = pathname.slice(base.length).replace(/^\/+|\/+$/g, '');
+        var hash = rest ? '#/' + rest : '';
+        window.location.replace(base + window.location.search + hash);
+      })();
+    </script>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #080b0a;
+        color: #c6b89c;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        letter-spacing: 0.16em;
+      }
+    </style>
+  </head>
+  <body>
+    RESTORING ARCHIVE ROUTE…
+  </body>
+</html>

@@ -85,9 +85,12 @@ body.no-textures .archive-grain {
   display: none;
 }
 
-/* Safe area padding helper for mobile bottom nav */
+/* Safe area padding helpers for mobile standalone PWA */
 .pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.35rem);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 /* Radar sweep keyframe for splash screen */

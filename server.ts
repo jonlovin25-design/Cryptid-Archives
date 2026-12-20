@@ -40,22 +40,106 @@ function checkAndIncrementQuota(clientKey: string): { allowed: boolean; remainin
 }
 
 // SSRF guard for external URL verification
+const FIREBASE_PROJECT_ID = 'gen-lang-client-0801835337';
+const ADMIN_EMAIL = 'vincisreptiles@gmail.com';
+let cachedJwks: { keys: Array<{ kid: string; n: string; e: string }>; expiresAt: number } | null = null;
+
+function decodeBase64Url(input: string): ArrayBuffer {
+  const buf = Buffer.from(input, 'base64url');
+  const ab = new ArrayBuffer(buf.byteLength);
+  new Uint8Array(ab).set(buf);
+  return ab;
+}
+
+async function verifyAdminBearerToken(req: Request): Promise<{ uid: string; email: string } | null> {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) return null;
+  const parts = authHeader.slice(7).trim().split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as {
+      alg?: string;
+      kid?: string;
+    };
+    if (header.alg !== 'RS256' || !header.kid) return null;
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
+      iss?: string;
+      aud?: string;
+      sub?: string;
+      exp?: number;
+      iat?: number;
+      email?: string;
+      email_verified?: boolean;
+    };
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) return null;
+    if (payload.aud !== FIREBASE_PROJECT_ID) return null;
+    if (!payload.sub || typeof payload.exp !== 'number' || payload.exp <= nowSec) return null;
+    if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) return null;
+    if (payload.email_verified !== true || (payload.email || '').toLowerCase() !== ADMIN_EMAIL) {
+      return null;
+    }
+
+    if (!cachedJwks || cachedJwks.expiresAt <= Date.now()) {
+      const jwksResp = await fetch(
+        'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com',
+      );
+      if (!jwksResp.ok) return null;
+      const data = (await jwksResp.json()) as {
+        keys?: Array<{ kid: string; n: string; e: string }>;
+      };
+      cachedJwks = { keys: data.keys ?? [], expiresAt: Date.now() + 60 * 60 * 1000 };
+    }
+
+    const jwk = cachedJwks.keys.find((k) => k.kid === header.kid);
+    if (!jwk) return null;
+
+    const cryptoKey = await globalThis.crypto.subtle.importKey(
+      'jwk',
+      { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify'],
+    );
+    const sigInput = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+    const sigBytes = decodeBase64Url(parts[2]);
+    const valid = await globalThis.crypto.subtle.verify(
+      'RSASSA-PKCS1-v1_5',
+      cryptoKey,
+      sigBytes,
+      sigInput,
+    );
+    if (!valid) return null;
+    return { uid: payload.sub, email: payload.email || '' };
+  } catch {
+    return null;
+  }
+}
+
 function isSafeExternalUrl(rawUrl: string): URL | null {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
-    const host = parsed.hostname.toLowerCase();
+    if (parsed.username || parsed.password) return null;
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
     if (
       host === 'localhost' ||
       host === '127.0.0.1' ||
       host === '0.0.0.0' ||
+      host === '::1' ||
+      host === 'metadata.google.internal' ||
       host.startsWith('10.') ||
+      host.startsWith('127.') ||
       host.startsWith('192.168.') ||
       host.startsWith('169.254.') ||
+      host.startsWith('::ffff:') ||
+      host.startsWith('fc') ||
+      host.startsWith('fd') ||
+      host.startsWith('fe80:') ||
       host.endsWith('.local') ||
       host.endsWith('.internal') ||
       /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
-      host === '[::1]'
+      /^\d+$/.test(host)
     ) {
       return null;
     }
@@ -77,7 +161,12 @@ async function startServer() {
     });
   });
 
-  app.post('/api/archivist/limit', (req: Request, res: Response) => {
+  app.post('/api/archivist/limit', async (req: Request, res: Response) => {
+    const admin = await verifyAdminBearerToken(req);
+    if (!admin) {
+      res.status(403).json({ error: 'Administrator authentication required.' });
+      return;
+    }
     const nextLimit = Number(req.body?.dailyLimit);
     if (!Number.isFinite(nextLimit) || nextLimit < 1 || nextLimit > 500) {
       res.status(400).json({ error: 'dailyLimit must be a number between 1 and 500.' });
@@ -169,37 +258,82 @@ async function startServer() {
 
   // Safe external URL status checker for Admin link health monitoring
   app.post('/api/check-source', async (req: Request, res: Response) => {
+    const admin = await verifyAdminBearerToken(req);
+    if (!admin) {
+      res.status(403).json({ ok: false, status: 0, error: 'Administrator authentication required.' });
+      return;
+    }
     const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
-    const parsed = isSafeExternalUrl(rawUrl);
-    if (!parsed) {
+    let current = isSafeExternalUrl(rawUrl);
+    if (!current) {
       res.status(400).json({ ok: false, status: 0, error: 'Invalid or disallowed URL protocol/host.' });
       return;
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
-    try {
-      const resp = await fetch(parsed.toString(), {
-        method: 'HEAD',
-        redirect: 'follow',
-        signal: controller.signal,
-        headers: { 'User-Agent': 'CryptidArchivesLinkCheck/1.0' },
-      });
-      clearTimeout(timer);
-      res.json({
-        ok: resp.ok || resp.status === 403 || resp.status === 405,
-        status: resp.status,
-        statusText: resp.statusText,
-        checkedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      clearTimeout(timer);
-      res.json({
-        ok: false,
-        status: 0,
-        error: err instanceof Error ? err.message : 'Request timed out or failed.',
-        checkedAt: new Date().toISOString(),
-      });
+    const MAX_REDIRECTS = 3;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      try {
+        let resp = await fetch(current.toString(), {
+          method: 'HEAD',
+          redirect: 'manual',
+          signal: controller.signal,
+          headers: { 'User-Agent': 'CryptidArchivesLinkCheck/1.0' },
+        });
+        if (resp.status === 405 || resp.status === 501) {
+          resp = await fetch(current.toString(), {
+            method: 'GET',
+            redirect: 'manual',
+            signal: controller.signal,
+            headers: { 'User-Agent': 'CryptidArchivesLinkCheck/1.0' },
+          });
+        }
+        clearTimeout(timer);
+
+        if ([301, 302, 303, 307, 308].includes(resp.status)) {
+          const location = resp.headers.get('location');
+          if (!location || hop === MAX_REDIRECTS) {
+            res.json({
+              ok: false,
+              status: resp.status,
+              error: 'Too many redirects or missing Location header.',
+              checkedAt: new Date().toISOString(),
+            });
+            return;
+          }
+          const nextSafe = isSafeExternalUrl(new URL(location, current).toString());
+          if (!nextSafe) {
+            res.json({
+              ok: false,
+              status: 0,
+              error: 'Redirect destination blocked for security.',
+              checkedAt: new Date().toISOString(),
+            });
+            return;
+          }
+          current = nextSafe;
+          continue;
+        }
+
+        res.json({
+          ok: resp.ok || resp.status === 403 || resp.status === 405,
+          status: resp.status,
+          statusText: resp.statusText,
+          finalUrl: current.toString(),
+          checkedAt: new Date().toISOString(),
+        });
+        return;
+      } catch (err) {
+        clearTimeout(timer);
+        res.json({
+          ok: false,
+          status: 0,
+          error: err instanceof Error ? err.message : 'Request timed out or failed.',
+          checkedAt: new Date().toISOString(),
+        });
+        return;
+      }
     }
   });
 

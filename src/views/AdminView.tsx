@@ -24,6 +24,13 @@ import { useArchive } from '../context/ArchiveContext';
 import { CRYPTIDS } from '../data/cryptids';
 import { ARCHIVE_ITEMS } from '../data/archives';
 import { AuditLogDoc, CorrectionRequestDoc, SubmissionDoc } from '../types';
+import {
+  apiUrl,
+  fetchWikimediaIngestionDirect,
+  getAuthHeaders,
+  hasConfiguredApiBackend,
+  safeJson,
+} from '../lib/api';
 
 interface AdminViewProps {
   onBack: () => void;
@@ -155,11 +162,18 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
         updatedAt: serverTimestamp(),
         updatedBy: user.uid,
       });
-      await fetch('/api/archivist/limit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dailyLimit: Number(dailyLimit) }),
-      });
+      if (hasConfiguredApiBackend()) {
+        try {
+          const headers = await getAuthHeaders();
+          await fetch(apiUrl('/api/archivist/limit'), {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ dailyLimit: Number(dailyLimit) }),
+          });
+        } catch {
+          // Firestore admin_config remains the primary persisted source of truth.
+        }
+      }
       await writeAudit('update_config', 'admin_config/global', `Featured=${featuredId}, AI Limit=${dailyLimit}`);
       await refreshAdminConfig();
       setConfigMsg('Configuration updated.');
@@ -172,16 +186,40 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
     setCheckingLinks(true);
     setLinkResults([]);
     const urls = Array.from(new Set(ARCHIVE_ITEMS.slice(0, 8).map((a) => a.sourceUrl)));
+
+    if (!hasConfiguredApiBackend()) {
+      setLinkResults(
+        urls.map((url) => ({
+          url,
+          ok: false,
+          status: 0,
+          error: 'Backend verifier not configured on static host (open link directly to inspect)',
+        })),
+      );
+      setCheckingLinks(false);
+      return;
+    }
+
+    const headers = await getAuthHeaders();
     const results: LinkCheckResult[] = [];
     for (const url of urls) {
       try {
-        const resp = await fetch('/api/check-source', {
+        const resp = await fetch(apiUrl('/api/check-source'), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ url }),
         });
-        const data = (await resp.json()) as { ok: boolean; status: number; error?: string };
-        results.push({ url, ok: data.ok, status: data.status, error: data.error });
+        const data = await safeJson<{ ok: boolean; status: number; error?: string }>(resp);
+        if (!data) {
+          results.push({
+            url,
+            ok: false,
+            status: resp.status,
+            error: 'Verification backend unavailable.',
+          });
+        } else {
+          results.push({ url, ok: data.ok, status: data.status, error: data.error });
+        }
       } catch (err) {
         results.push({ url, ok: false, status: 0, error: String(err) });
       }
@@ -193,9 +231,17 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
   const handleRunIngestion = async () => {
     setIngestLoading(true);
     try {
-      const resp = await fetch(`/api/ingestion-preview?q=${encodeURIComponent(ingestQuery)}`);
-      const data = (await resp.json()) as { items?: IngestionItem[] };
-      setIngestItems(data.items ?? []);
+      if (hasConfiguredApiBackend()) {
+        const resp = await fetch(apiUrl(`/api/ingestion-preview?q=${encodeURIComponent(ingestQuery)}`));
+        const data = await safeJson<{ items?: IngestionItem[] }>(resp);
+        if (resp.ok && data?.items) {
+          setIngestItems(data.items);
+          return;
+        }
+      }
+      // Fallback: Wikimedia Commons supports direct CORS requests with zero backend cost.
+      const items = await fetchWikimediaIngestionDirect(ingestQuery);
+      setIngestItems(items);
     } catch {
       setIngestItems([]);
     } finally {

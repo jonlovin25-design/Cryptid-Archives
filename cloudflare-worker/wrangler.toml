@@ -1,0 +1,21 @@
+name = "cryptid-archives-api"
+main = "worker.ts"
+compatibility_date = "2025-10-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "gen-lang-client-0801835337"
+ADMIN_EMAIL = "vincisreptiles@gmail.com"
+ALLOWED_ORIGINS = "https://jonlovin25-design.github.io"
+GEMINI_MODEL = "gemini-2.5-flash"
+DAILY_USER_LIMIT = "20"
+DAILY_GLOBAL_LIMIT = "150"
+
+# Optional free Cloudflare KV namespace for persistent daily rate counters across edge nodes:
+# 1. Run: npx wrangler kv namespace create RATE_KV
+# 2. Uncomment and paste your namespace ID below:
+# [[kv_namespaces]]
+# binding = "RATE_KV"
+# id = "YOUR_KV_NAMESPACE_ID"
+
+# NEVER put GEMINI_API_KEY in this file! Set it as an encrypted Worker secret:
+# npx wrangler secret put GEMINI_API_KEY

@@ -11,6 +11,8 @@ import { ArchiveProvider, useArchive } from './context/ArchiveContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SplashScreen } from './components/SplashScreen';
 import { EvidenceViewerModal } from './components/EvidenceViewerModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { HomeView } from './views/HomeView';
 import { CryptidsView } from './views/CryptidsView';
 import { DossierView } from './views/DossierView';
@@ -41,8 +43,53 @@ const NAV_ITEMS: Array<{
   { id: 'profile', label: 'Profile', mobileLabel: 'PROFILE', icon: User },
 ];
 
+function parseAppHash(hash: string): { tab: AppTab; secondary: SecondaryView } {
+  const clean = hash.replace(/^#\/?/, '').split('?')[0].replace(/\/+$/, '');
+  const parts = clean ? clean.split('/') : [];
+  const head = parts[0] || '';
+  const arg = parts[1] ? decodeURIComponent(parts[1]) : '';
+
+  if (head === 'dossier' && arg) {
+    return { tab: 'cryptids', secondary: { type: 'dossier', cryptidId: arg } };
+  }
+  if (head === 'archivist') return { tab: 'home', secondary: { type: 'archivist' } };
+  if (head === 'report') return { tab: 'sightings', secondary: { type: 'report', prefillCryptidId: arg || undefined } };
+  if (head === 'nearby') return { tab: 'sightings', secondary: { type: 'nearby' } };
+  if (head === 'timeline') return { tab: 'archives', secondary: { type: 'timeline', cryptidId: arg || undefined } };
+  if (head === 'gallery') return { tab: 'archives', secondary: { type: 'gallery' } };
+  if (head === 'admin') return { tab: 'profile', secondary: { type: 'admin' } };
+
+  if (head === 'cryptids' || head === 'sightings' || head === 'archives' || head === 'profile' || head === 'home') {
+    return { tab: head, secondary: { type: 'none' } };
+  }
+  return { tab: 'home', secondary: { type: 'none' } };
+}
+
+function buildAppHash(tab: AppTab, secondary: SecondaryView): string {
+  switch (secondary.type) {
+    case 'dossier':
+      return `#/dossier/${encodeURIComponent(secondary.cryptidId)}`;
+    case 'archivist':
+      return '#/archivist';
+    case 'report':
+      return secondary.prefillCryptidId ? `#/report/${encodeURIComponent(secondary.prefillCryptidId)}` : '#/report';
+    case 'nearby':
+      return '#/nearby';
+    case 'timeline':
+      return secondary.cryptidId ? `#/timeline/${encodeURIComponent(secondary.cryptidId)}` : '#/timeline';
+    case 'gallery':
+      return '#/gallery';
+    case 'admin':
+      return '#/admin';
+    case 'none':
+    default:
+      return tab === 'home' ? '#/' : `#/${tab}`;
+  }
+}
+
 function AppShell() {
   const { settings, recordCryptidVisit } = useArchive();
+  const initialRoute = parseAppHash(typeof window !== 'undefined' ? window.location.hash : '');
   const [showSplash, setShowSplash] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem(SPLASH_SESSION_KEY) !== '1';
@@ -50,10 +97,27 @@ function AppShell() {
       return true;
     }
   });
-  const [activeTab, setActiveTab] = useState<AppTab>('home');
-  const [secondaryView, setSecondaryView] = useState<SecondaryView>({ type: 'none' });
+  const [activeTab, setActiveTab] = useState<AppTab>(initialRoute.tab);
+  const [secondaryView, setSecondaryView] = useState<SecondaryView>(initialRoute.secondary);
   const [, setViewHistory] = useState<SecondaryView[]>([]);
   const [inspectedArchive, setInspectedArchive] = useState<ArchiveItem | null>(null);
+
+  useEffect(() => {
+    const desiredHash = buildAppHash(activeTab, secondaryView);
+    if (window.location.hash !== desiredHash) {
+      window.history.replaceState(null, '', desiredHash);
+    }
+  }, [activeTab, secondaryView]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = parseAppHash(window.location.hash);
+      setActiveTab(next.tab);
+      setSecondaryView(next.secondary);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   const handleSplashComplete = useCallback(() => {
     setShowSplash(false);
@@ -265,23 +329,26 @@ function AppShell() {
             })}
           </nav>
 
-          <button
-            type="button"
-            onClick={() => handleOpenSecondary({ type: 'archivist' })}
-            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded border border-[#63C77B]/50 bg-[#101C16] px-4 py-2 text-xs font-medium uppercase tracking-widest text-[#63C77B] transition-colors hover:border-[#63C77B] hover:bg-[#63C77B]/12 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#63C77B]/50"
-          >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            The Archivist
-          </button>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <PWAInstallButton />
+            <button
+              type="button"
+              onClick={() => handleOpenSecondary({ type: 'archivist' })}
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded border border-[#63C77B]/50 bg-[#101C16] px-4 py-2 text-xs font-medium uppercase tracking-widest text-[#63C77B] transition-colors hover:border-[#63C77B] hover:bg-[#63C77B]/12 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#63C77B]/50"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              The Archivist
+            </button>
+          </div>
         </div>
       </header>
 
       {/* Mobile Compact Top App Bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#C6B89C]/15 bg-[#080B0A]/94 px-4 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-[#C6B89C]/15 bg-[#080B0A]/94 px-4 pt-safe backdrop-blur-md lg:hidden">
         <button
           type="button"
           onClick={() => handleNavigateTab('home')}
-          className="flex min-w-0 items-center gap-2.5 text-left focus:outline-none"
+          className="flex min-w-0 items-center gap-2.5 text-left focus:outline-none py-2"
         >
           <img
             src={ASSETS.insigniaSeal}
@@ -293,19 +360,22 @@ function AppShell() {
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => handleOpenSecondary({ type: 'archivist' })}
-          aria-label="Open The Archivist research assistant"
-          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded border px-3 text-[11px] font-medium uppercase tracking-wider transition-colors ${
-            secondaryView.type === 'archivist'
-              ? 'border-[#63C77B] bg-[#63C77B]/15 text-[#63C77B]'
-              : 'border-[#C6B89C]/25 bg-[#101C16] text-[#E1E4DF]'
-          }`}
-        >
-          <Sparkles className="h-3.5 w-3.5 text-[#63C77B]" aria-hidden="true" />
-          <span>Archivist</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <PWAInstallButton compact />
+          <button
+            type="button"
+            onClick={() => handleOpenSecondary({ type: 'archivist' })}
+            aria-label="Open The Archivist research assistant"
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded border px-2.5 text-[11px] font-medium uppercase tracking-wider transition-colors ${
+              secondaryView.type === 'archivist'
+                ? 'border-[#63C77B] bg-[#63C77B]/15 text-[#63C77B]'
+                : 'border-[#C6B89C]/25 bg-[#101C16] text-[#E1E4DF]'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#63C77B]" aria-hidden="true" />
+            <span>Archivist</span>
+          </button>
+        </div>
       </header>
 
       {/* Main Content Container */}
@@ -384,6 +454,9 @@ function AppShell() {
           );
         })}
       </nav>
+
+      {/* Offline Status Indicator */}
+      <OfflineIndicator />
 
       {/* Non-Destructive Evidence Viewer Modal */}
       {inspectedArchive && (
